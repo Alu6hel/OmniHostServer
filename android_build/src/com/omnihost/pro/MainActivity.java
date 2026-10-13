@@ -12,6 +12,9 @@ import android.provider.Settings;
 import android.view.View;
 import android.webkit.*;
 import android.util.Log;
+import android.graphics.Color;
+import android.graphics.drawable.ColorDrawable;
+import android.widget.FrameLayout;
 import android.widget.Toast;
 import com.omnihost.pro.service.WiFiFTPForegroundService;
 import java.io.*;
@@ -21,6 +24,7 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 
 public class MainActivity extends Activity {
+    private FrameLayout rootContainer;
     private WebView webView;
     private AndroidHttpServer httpServer;
     private AndroidFtpServer ftpServer;
@@ -66,6 +70,9 @@ public class MainActivity extends Activity {
             finishAffinity();
         });
 
+        // Window background safeguard - enforce solid dark background to eliminate white flashes
+        getWindow().setBackgroundDrawable(new ColorDrawable(0xFF080B11));
+
         // Immersive Fullscreen Flags
         getWindow().getDecorView().setSystemUiVisibility(
                 View.SYSTEM_UI_FLAG_LAYOUT_STABLE
@@ -96,10 +103,35 @@ public class MainActivity extends Activity {
             startService(svcIntent);
         }
 
-        // 4. Setup WebView
+        // 4. Setup Root Container and WebView
+        rootContainer = new FrameLayout(this);
+        rootContainer.setBackgroundColor(0xFF080B11);
+        setContentView(rootContainer);
+
+        initAndAttachWebView();
+
+        timerHandler.post(batteryMonitorRunnable);
+        handleIncomingShareIntent(getIntent());
+    }
+
+    private void initAndAttachWebView() {
+        if (webView != null) {
+            try {
+                if (rootContainer != null) rootContainer.removeView(webView);
+                webView.destroy();
+            } catch (Exception ignored) {}
+            webView = null;
+        }
+
         WebView.setWebContentsDebuggingEnabled(true);
         webView = new WebView(this);
-        setContentView(webView);
+        webView.setBackgroundColor(0xFF080B11); // Force native canvas to sleek dark background
+
+        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT
+        );
+        rootContainer.addView(webView, lp);
 
         WebSettings settings = webView.getSettings();
         settings.setJavaScriptEnabled(true);
@@ -121,13 +153,8 @@ public class MainActivity extends Activity {
 
             @Override
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
-                if (request != null) {
-                    if (!request.isForMainFrame()) {
-                        return false;
-                    }
-                    if (request.getUrl() != null) {
-                        return handleExternalUrl(request.getUrl().toString());
-                    }
+                if (request != null && request.getUrl() != null) {
+                    return handleExternalUrl(request.getUrl().toString());
                 }
                 return false;
             }
@@ -139,30 +166,37 @@ public class MainActivity extends Activity {
 
             private boolean handleExternalUrl(String url) {
                 if (url == null) return false;
-                if (url.startsWith("file:///android_asset/")) {
+                // Allow only the internal dashboard in this WebView
+                if (url.startsWith("file:///android_asset/www/index.html") || url.startsWith("file:///android_asset/www/")) {
                     return false;
                 }
-                if (url.contains(":8090") || url.startsWith("about:") || url.startsWith("data:") || url.startsWith("blob:")) {
-                    return false;
-                }
+                // Any other URL (including :8090 server links, preview links, external docs) opens in external browser
+                // to completely prevent hijacking the dashboard WebView into a white/blank screen.
                 try {
                     Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse(url));
                     intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
                     startActivity(intent);
-                    return true;
                 } catch (Exception e) {
-                    return false;
+                    Log.e("OmniHost", "Could not launch external browser for " + url, e);
+                }
+                return true; // We handled it: DO NOT navigate the main dashboard WebView!
+            }
+
+            @Override
+            public void onReceivedError(WebView view, int errorCode, String description, String failingUrl) {
+                super.onReceivedError(view, errorCode, description, failingUrl);
+                Log.w("OmniHost", "WebView error: " + errorCode + " - " + description + " for " + failingUrl);
+                if (failingUrl != null && !failingUrl.startsWith("file:///android_asset/www/index.html")) {
+                    view.loadUrl("file:///android_asset/www/index.html");
                 }
             }
 
             @Override
             public boolean onRenderProcessGone(WebView view, RenderProcessGoneDetail detail) {
-                try {
-                    if (view != null) {
-                        view.destroy();
-                    }
-                } catch (Exception ignored) {}
-                recreate();
+                Log.w("OmniHost", "WebView renderer process gone (didCrash=" + (detail != null && detail.didCrash()) + "). Recovering in-place...");
+                runOnUiThread(() -> {
+                    initAndAttachWebView();
+                });
                 return true;
             }
         });
@@ -176,8 +210,6 @@ public class MainActivity extends Activity {
 
         webView.addJavascriptInterface(new OmniHostBridge(), "OmniHostBridge");
         webView.loadUrl("file:///android_asset/www/index.html");
-        timerHandler.post(batteryMonitorRunnable);
-        handleIncomingShareIntent(getIntent());
     }
 
     @Override
@@ -204,7 +236,8 @@ public class MainActivity extends Activity {
         super.onPause();
         if (webView != null) {
             webView.onPause();
-            webView.pauseTimers();
+            // DO NOT call webView.pauseTimers()! In desktop/ChromeOS environments, pauseTimers() freezes
+            // global timers and drops canvas frames, leaving white buffers upon return.
         }
     }
 
@@ -213,7 +246,10 @@ public class MainActivity extends Activity {
         super.onResume();
         if (webView != null) {
             webView.onResume();
-            webView.resumeTimers();
+            String currentUrl = webView.getUrl();
+            if (currentUrl == null || !currentUrl.startsWith("file:///android_asset/www/index.html")) {
+                webView.loadUrl("file:///android_asset/www/index.html");
+            }
         }
         syncStateToWebView();
     }
@@ -454,6 +490,20 @@ public class MainActivity extends Activity {
                 };
                 timerHandler.postDelayed(timerRunnable, timerLimitMinutes * 60 * 1000L);
             }
+        }
+
+        @JavascriptInterface
+        public void openExternalUrl(String url) {
+            runOnUiThread(() -> {
+                if (url == null || url.isEmpty()) return;
+                try {
+                    Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse(url));
+                    intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                    startActivity(intent);
+                } catch (Exception e) {
+                    Toast.makeText(MainActivity.this, "Could not open URL: " + url, Toast.LENGTH_SHORT).show();
+                }
+            });
         }
 
         @JavascriptInterface
@@ -883,7 +933,16 @@ public class MainActivity extends Activity {
                 wifiLock.release();
             }
         } catch (Exception ignored) {}
-        if (timerRunnable != null) timerHandler.removeCallbacks(timerRunnable);
+        if (timerHandler != null) {
+            timerHandler.removeCallbacksAndMessages(null);
+        }
+        if (rootContainer != null && webView != null) {
+            try {
+                rootContainer.removeView(webView);
+                webView.destroy();
+                webView = null;
+            } catch (Exception ignored) {}
+        }
         super.onDestroy();
     }
 }

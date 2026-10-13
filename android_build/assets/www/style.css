@@ -115,8 +115,15 @@ body.theme-slate {
     -webkit-tap-highlight-color: transparent;
 }
 
+html {
+    background-color: #080B11 !important;
+    background: #080B11 !important;
+    height: 100%;
+}
+
 body {
-    background-color: var(--bg-main);
+    background-color: var(--bg-main, #080B11) !important;
+    background: var(--bg-main, #080B11) !important;
     color: var(--text-main);
     font-family: var(--font-sans);
     height: 100vh;

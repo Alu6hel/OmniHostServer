@@ -646,7 +646,12 @@ function previewSite(siteName) {
 
 function openWebUrl(siteName) {
     selectSite(siteName);
-    window.open(`http://${lanIp}:8090/`, '_blank');
+    const url = `http://${lanIp}:8090/`;
+    if (hasNativeBridge && window.OmniHostBridge.openExternalUrl) {
+        window.OmniHostBridge.openExternalUrl(url);
+    } else {
+        window.open(url, '_blank');
+    }
 }
 
 function openExplorerUrl() {
@@ -654,7 +659,12 @@ function openExplorerUrl() {
         showToast("Server is offline — tap Power to start");
         return;
     }
-    window.open(`http://${lanIp}:8090/files`, '_blank');
+    const url = `http://${lanIp}:8090/files`;
+    if (hasNativeBridge && window.OmniHostBridge.openExternalUrl) {
+        window.OmniHostBridge.openExternalUrl(url);
+    } else {
+        window.open(url, '_blank');
+    }
 }
 
 // Hotspot Settings Shortcut
@@ -1049,17 +1059,26 @@ function applyTelemetryData(data) {
     if (data.recent_logs && data.recent_logs.length > 0) {
         if (emptyPl) emptyPl.style.display = 'none';
         if (feed) {
-            feed.innerHTML = '';
-            data.recent_logs.forEach(log => {
-                const row = document.createElement('div');
-                row.className = 'terminal-row';
-                row.innerText = `[${log.timestamp}] ${log.method} ${log.path} • ${log.status} (${log.size}B) • ${log.ip}`;
-                feed.appendChild(row);
-            });
-            feed.scrollTop = feed.scrollHeight;
+            const lastLog = data.recent_logs[data.recent_logs.length - 1];
+            const logSig = `${data.recent_logs.length}-${lastLog.timestamp}-${lastLog.path}-${lastLog.status}`;
+            if (feed.dataset.sig !== logSig) {
+                feed.dataset.sig = logSig;
+                feed.innerHTML = '';
+                data.recent_logs.forEach(log => {
+                    const row = document.createElement('div');
+                    row.className = 'terminal-row';
+                    row.innerText = `[${log.timestamp}] ${log.method} ${log.path} • ${log.status} (${log.size}B) • ${log.ip}`;
+                    feed.appendChild(row);
+                });
+                feed.scrollTop = feed.scrollHeight;
+            }
         }
     } else {
         if (emptyPl) emptyPl.style.display = 'flex';
+        if (feed && feed.dataset.sig) {
+            feed.dataset.sig = '';
+            feed.innerHTML = '';
+        }
     }
 }
 
@@ -1121,7 +1140,11 @@ function openExternalUrl(type) {
         url = `ftp://${lanIp}:2121`;
     }
     if (!url) return;
-    window.open(url, '_blank');
+    if (hasNativeBridge && window.OmniHostBridge.openExternalUrl) {
+        window.OmniHostBridge.openExternalUrl(url);
+    } else {
+        window.open(url, '_blank');
+    }
 }
 
 function getWebUrl() {
@@ -1283,7 +1306,7 @@ function initBlackHole() {
     let lastTime = performance.now();
     function loop(now) {
         if (document.hidden) {
-            blackholeAnimId = requestAnimationFrame(loop);
+            blackholeAnimId = null;
             return;
         }
         const dt = Math.min((now - lastTime) / 1000, 0.1);
@@ -1292,6 +1315,13 @@ function initBlackHole() {
         blackholeAnimId = requestAnimationFrame(loop);
     }
     blackholeAnimId = requestAnimationFrame(loop);
+
+    window.resumeBlackHole = function() {
+        if (!blackholeAnimId && blackholeCtx) {
+            lastTime = performance.now();
+            blackholeAnimId = requestAnimationFrame(loop);
+        }
+    };
 }
 
 function initBlackHoleParticles() {
@@ -1477,7 +1507,7 @@ function renderBlackHole(ctx, w, h, dt) {
         if (p.r < rEventHorizon - 1) {
             p.r = 114 + Math.random() * 10;
             p.angle = Math.random() * Math.PI * 2;
-            p.history = [];
+            p.history.length = 0;
         }
 
         // 3D coordinate mapping
@@ -1496,9 +1526,16 @@ function renderBlackHole(ctx, w, h, dt) {
         const alpha = Math.min(1.0, p.alpha * dopplerBoost * activityFactor);
         const col = (doppler > 0.4 && isRunning) ? palette.photonCore : palette.colors[p.colorIdx % palette.colors.length];
 
-        // Draw particle trail
-        p.history.push({ x: screenX, y: screenY });
-        if (p.history.length > (isRunning ? 4 : 2)) p.history.shift();
+        // Draw particle trail (reusing pooled point objects to eliminate GC thrashing)
+        const maxLen = isRunning ? 4 : 2;
+        if (p.history.length < maxLen) {
+            p.history.push({ x: screenX, y: screenY });
+        } else {
+            const pt = p.history.shift();
+            pt.x = screenX;
+            pt.y = screenY;
+            p.history.push(pt);
+        }
 
         if (p.history.length > 1) {
             ctx.beginPath();
@@ -1605,14 +1642,30 @@ function initLiveThemeCanvas() {
     resize();
 
     function loop() {
-        if (!document.hidden) {
-            renderLiveTheme(themeCanvasCtx, themeCanvasW, themeCanvasH);
+        if (document.hidden) {
+            animFrameId = null;
+            return;
         }
+        renderLiveTheme(themeCanvasCtx, themeCanvasW, themeCanvasH);
         animFrameId = requestAnimationFrame(loop);
     }
     if (animFrameId) cancelAnimationFrame(animFrameId);
     animFrameId = requestAnimationFrame(loop);
+
+    window.resumeLiveTheme = function() {
+        if (!animFrameId && themeCanvasCtx) {
+            animFrameId = requestAnimationFrame(loop);
+        }
+    };
 }
+
+// Global lifecycle visibility listener to resume paused animation loops seamlessly
+document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) {
+        if (typeof window.resumeBlackHole === 'function') window.resumeBlackHole();
+        if (typeof window.resumeLiveTheme === 'function') window.resumeLiveTheme();
+    }
+});
 
 function initParticlesForTheme() {
     liveParticles = [];
