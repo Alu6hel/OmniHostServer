@@ -48,7 +48,9 @@ public class AndroidFtpServer {
 
     public synchronized void start() throws IOException {
         if (isRunning) return;
-        serverSocket = new ServerSocket(port);
+        serverSocket = new ServerSocket();
+        serverSocket.setReuseAddress(true);
+        serverSocket.bind(new InetSocketAddress(port));
         threadPool = Executors.newCachedThreadPool();
         isRunning = true;
 

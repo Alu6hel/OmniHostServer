@@ -3,6 +3,20 @@
     "short_name": "OmniHost",
     "start_url": "/web_app/index.html",
     "display": "standalone",
-    "background_color": "#090B10",
-    "theme_color": "#10B981"
+    "background_color": "#070A12",
+    "theme_color": "#06B6D4",
+    "icons": [
+        {
+            "src": "logos/omnihost_logo_192.png",
+            "sizes": "192x192",
+            "type": "image/png",
+            "purpose": "any maskable"
+        },
+        {
+            "src": "logos/omnihost_logo_512.png",
+            "sizes": "512x512",
+            "type": "image/png",
+            "purpose": "any maskable"
+        }
+    ]
 }

@@ -1275,13 +1275,17 @@ function initBlackHole() {
     const size = 260;
     blackholeCanvas.width = size * dpr;
     blackholeCanvas.height = size * dpr;
-    blackholeCtx.scale(dpr, dpr);
+    blackholeCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
     initBlackHoleParticles();
 
     if (blackholeAnimId) cancelAnimationFrame(blackholeAnimId);
     let lastTime = performance.now();
     function loop(now) {
+        if (document.hidden) {
+            blackholeAnimId = requestAnimationFrame(loop);
+            return;
+        }
         const dt = Math.min((now - lastTime) / 1000, 0.1);
         lastTime = now;
         renderBlackHole(blackholeCtx, size, size, dt);
@@ -1601,7 +1605,9 @@ function initLiveThemeCanvas() {
     resize();
 
     function loop() {
-        renderLiveTheme(themeCanvasCtx, themeCanvasW, themeCanvasH);
+        if (!document.hidden) {
+            renderLiveTheme(themeCanvasCtx, themeCanvasW, themeCanvasH);
+        }
         animFrameId = requestAnimationFrame(loop);
     }
     if (animFrameId) cancelAnimationFrame(animFrameId);

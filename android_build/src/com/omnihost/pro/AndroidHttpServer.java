@@ -35,7 +35,7 @@ public class AndroidHttpServer {
         this.port = port;
         this.storageRoot = new File(context.getFilesDir(), "ftp_root");
         if (!this.storageRoot.exists()) this.storageRoot.mkdirs();
-        seedSampleMediaFiles();
+        new Thread(this::seedSampleMediaFiles, "OmniHostSeedMedia").start();
     }
 
     private void seedSampleMediaFiles() {
@@ -149,7 +149,9 @@ public class AndroidHttpServer {
 
     public synchronized void start() throws IOException {
         if (isRunning) return;
-        serverSocket = new ServerSocket(port);
+        serverSocket = new ServerSocket();
+        serverSocket.setReuseAddress(true);
+        serverSocket.bind(new InetSocketAddress(port));
         threadPool = Executors.newCachedThreadPool();
         isRunning = true;
 

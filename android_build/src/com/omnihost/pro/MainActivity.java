@@ -11,6 +11,7 @@ import android.os.*;
 import android.provider.Settings;
 import android.view.View;
 import android.webkit.*;
+import android.util.Log;
 import android.widget.Toast;
 import com.omnihost.pro.service.WiFiFTPForegroundService;
 import java.io.*;
@@ -53,6 +54,17 @@ public class MainActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+
+        // Global crash safeguard
+        Thread.setDefaultUncaughtExceptionHandler((thread, throwable) -> {
+            try {
+                File crashLog = new File(getFilesDir(), "omnihost_crash.log");
+                try (FileWriter fw = new FileWriter(crashLog, true)) {
+                    fw.write("\n[" + new Date() + "] Thread: " + thread.getName() + "\n" + Log.getStackTraceString(throwable) + "\n");
+                }
+            } catch (Exception ignored) {}
+            finishAffinity();
+        });
 
         // Immersive Fullscreen Flags
         getWindow().getDecorView().setSystemUiVisibility(
@@ -142,6 +154,17 @@ public class MainActivity extends Activity {
                     return false;
                 }
             }
+
+            @Override
+            public boolean onRenderProcessGone(WebView view, RenderProcessGoneDetail detail) {
+                try {
+                    if (view != null) {
+                        view.destroy();
+                    }
+                } catch (Exception ignored) {}
+                recreate();
+                return true;
+            }
         });
 
         webView.setWebChromeClient(new WebChromeClient() {
@@ -174,6 +197,25 @@ public class MainActivity extends Activity {
             }
         }
         super.onBackPressed();
+    }
+
+    @Override
+    protected void onPause() {
+        super.onPause();
+        if (webView != null) {
+            webView.onPause();
+            webView.pauseTimers();
+        }
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (webView != null) {
+            webView.onResume();
+            webView.resumeTimers();
+        }
+        syncStateToWebView();
     }
 
     private void startServers() {
@@ -232,7 +274,14 @@ public class MainActivity extends Activity {
         });
     }
 
+    private String cachedLocalIp = "127.0.0.1";
+    private long lastIpCheckTime = 0;
+
     public String getLocalIpAddress() {
+        long now = System.currentTimeMillis();
+        if (now - lastIpCheckTime < 5000 && !cachedLocalIp.equals("127.0.0.1")) {
+            return cachedLocalIp;
+        }
         try {
             Enumeration<NetworkInterface> interfaces = NetworkInterface.getNetworkInterfaces();
             while (interfaces.hasMoreElements()) {
@@ -241,28 +290,47 @@ public class MainActivity extends Activity {
                 while (addresses.hasMoreElements()) {
                     InetAddress addr = addresses.nextElement();
                     if (!addr.isLoopbackAddress() && addr instanceof Inet4Address) {
-                        return addr.getHostAddress();
+                        cachedLocalIp = addr.getHostAddress();
+                        lastIpCheckTime = now;
+                        return cachedLocalIp;
                     }
                 }
             }
         } catch (Exception ignored) {}
-        return "127.0.0.1";
+        lastIpCheckTime = now;
+        return cachedLocalIp;
+    }
+
+    private long lastBatteryCheckTime = 0;
+    private int cachedBatteryLevel = 100;
+    private boolean cachedIsCharging = false;
+
+    private synchronized void updateBatteryInfoIfNeeded() {
+        long now = System.currentTimeMillis();
+        if (now - lastBatteryCheckTime < 3000) return;
+        try {
+            Intent batteryIntent = registerReceiver(null, new IntentFilter(Intent.ACTION_BATTERY_CHANGED));
+            if (batteryIntent != null) {
+                int level = batteryIntent.getIntExtra(BatteryManager.EXTRA_LEVEL, -1);
+                int scale = batteryIntent.getIntExtra(BatteryManager.EXTRA_SCALE, -1);
+                if (level >= 0 && scale > 0) {
+                    cachedBatteryLevel = (int) (((float) level / (float) scale) * 100.0f);
+                }
+                int status = batteryIntent.getIntExtra(BatteryManager.EXTRA_STATUS, -1);
+                cachedIsCharging = (status == BatteryManager.BATTERY_STATUS_CHARGING || status == BatteryManager.BATTERY_STATUS_FULL);
+            }
+            lastBatteryCheckTime = now;
+        } catch (Exception ignored) {}
     }
 
     private int getBatteryPercentage() {
-        Intent batteryIntent = registerReceiver(null, new IntentFilter(Intent.ACTION_BATTERY_CHANGED));
-        if (batteryIntent == null) return 100;
-        int level = batteryIntent.getIntExtra(BatteryManager.EXTRA_LEVEL, -1);
-        int scale = batteryIntent.getIntExtra(BatteryManager.EXTRA_SCALE, -1);
-        if (level == -1 || scale == -1) return 50;
-        return (int) (((float) level / (float) scale) * 100.0f);
+        updateBatteryInfoIfNeeded();
+        return cachedBatteryLevel;
     }
 
     private boolean isBatteryCharging() {
-        Intent batteryIntent = registerReceiver(null, new IntentFilter(Intent.ACTION_BATTERY_CHANGED));
-        if (batteryIntent == null) return false;
-        int status = batteryIntent.getIntExtra(BatteryManager.EXTRA_STATUS, -1);
-        return status == BatteryManager.BATTERY_STATUS_CHARGING || status == BatteryManager.BATTERY_STATUS_FULL;
+        updateBatteryInfoIfNeeded();
+        return cachedIsCharging;
     }
 
     private String getWifiSsid() {
