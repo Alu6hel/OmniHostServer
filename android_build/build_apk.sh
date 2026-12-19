@@ -13,6 +13,11 @@ D8="$BUILD_TOOLS/d8"
 ZIPALIGN="$BUILD_TOOLS/zipalign"
 APKSIGNER="$BUILD_TOOLS/apksigner"
 
+# 0. Sync web_app/* into android_build/assets/www/
+echo "[0/6] Syncing web_app assets to android_build/assets/www/..."
+mkdir -p "$DIR/assets/www"
+cp -rf "$ROOT_DIR/web_app/"* "$DIR/assets/www/"
+
 # Clean build artifacts
 rm -rf "$DIR/build"
 mkdir -p "$DIR/build/compiled_res" "$DIR/build/gen" "$DIR/build/classes" "$DIR/build/dex"
@@ -63,7 +68,11 @@ if [ ! -f "$KEYSTORE" ]; then
 fi
 
 "$APKSIGNER" sign --ks "$KEYSTORE" --ks-pass pass:android --key-pass pass:android \
+  --v1-signing-enabled true --v2-signing-enabled true --v3-signing-enabled true \
   --out "$DIR/omnihost.apk" "$DIR/build/aligned.apk"
+
+echo "Verifying APK signatures..."
+"$APKSIGNER" verify --verbose "$DIR/omnihost.apk"
 
 cp "$DIR/omnihost.apk" "$ROOT_DIR/omnihost.apk"
 

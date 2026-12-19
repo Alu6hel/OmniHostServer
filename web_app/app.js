@@ -32,11 +32,34 @@ let dataIndex = 0;
 // Bridge Wrapper
 const hasNativeBridge = typeof window.OmniHostBridge !== 'undefined';
 
+function syncOmniBotContext() {
+    if (window.OmniHostBot && typeof window.OmniHostBot.updateContext === 'function') {
+        window.OmniHostBot.updateContext({
+            themeClass: document.body ? (document.body.className || 'theme-fluent-dark') : 'theme-fluent-dark',
+            currentTab: currentTab,
+            serversRunning: isServersRunning,
+            lanIp: lanIp,
+            activeSite: activeSite,
+            tunnelActive: isTunnelActive,
+            tunnelUrl: tunnelPublicUrl,
+            batteryPct: currentBatteryPct,
+            isCharging: isDeviceCharging,
+        });
+    }
+}
+
+function emitOmniBotEvent(type, extra) {
+    if (window.OmniHostBot && typeof window.OmniHostBot.triggerEvent === 'function') {
+        window.OmniHostBot.triggerEvent(Object.assign({ type: type }, extra || {}));
+    }
+}
+
 function initApp() {
     setupDeviceState();
     initLiveThemeCanvas();
     initPowerShape();
     initBlackHole();
+    syncOmniBotContext();
     pollTelemetry();
     pollTunnelStatus();
     setInterval(pollTelemetry, 1000); // 1-second ultra-responsive live telemetry & battery refresh
@@ -90,6 +113,7 @@ window.onHostStateSync = function(state) {
     updatePowerButtonUI();
     highlightActiveSiteCard();
     previewSite(activeSite);
+    syncOmniBotContext();
 };
 
 window.onFtpEvent = function(type, details) {
@@ -104,6 +128,7 @@ window.onFtpEvent = function(type, details) {
     row.innerText = `[${now}] [${type}] ${details}`;
     feed.appendChild(row);
     feed.scrollTop = feed.scrollHeight;
+    emitOmniBotEvent('ftp_activity', { eventType: type });
 };
 
 // URL Displays & Offline Handling
@@ -160,6 +185,7 @@ function updateUrls() {
 
     if (elSiteTag) elSiteTag.innerText = activeSite;
     updateTunnelUI();
+    syncOmniBotContext();
 }
 
 // Tunnel State UI & Management
@@ -222,6 +248,7 @@ async function toggleTunnelAction() {
     if (hasNativeBridge && window.OmniHostBridge.toggleTunnel) {
         window.OmniHostBridge.toggleTunnel(newState);
         showToast(newState ? "🚀 Tunnel activating..." : "🛑 Tunnel stopped.");
+        emitOmniBotEvent('tunnel_changed', { active: newState, url: tunnelPublicUrl });
     } else {
         try {
             const endpoint = newState ? `${API_BASE}/api/tunnel/start` : `${API_BASE}/api/tunnel/stop`;
@@ -231,6 +258,8 @@ async function toggleTunnelAction() {
                 isTunnelActive = newState;
                 if (data.url) tunnelPublicUrl = data.url;
                 updateTunnelUI();
+                syncOmniBotContext();
+                emitOmniBotEvent('tunnel_changed', { active: isTunnelActive, url: tunnelPublicUrl });
                 showToast(newState ? "🚀 Public Tunnel is Live!" : "🛑 Tunnel stopped.");
             }
         } catch (e) {
@@ -263,6 +292,7 @@ function toggleMasterPower() {
     }
     updatePowerButtonUI();
     updateUrls();
+    emitOmniBotEvent('power_toggled', { running: isServersRunning });
     showToast(isServersRunning ? "⚡ All Servers Activated (:8090 & :2121)" : "🛑 All Servers Stopped");
 }
 
@@ -296,6 +326,7 @@ function updatePowerButtonUI() {
         }
     }
     previewSite(activeSite);
+    syncOmniBotContext();
 }
 
 // 3 Limits Cycling (Image 2)
@@ -367,6 +398,7 @@ function openLimitsModal(type) {
         container.classList.add('open');
         container.style.display = 'flex';
     }
+    if (window.OmniHostBot) window.OmniHostBot.checkAutoDodge();
 }
 
 function updateLimitsDisplayVal(valEl) {
@@ -426,6 +458,7 @@ function applyLimitsFromModal() {
         showToast(`📊 Data Limit set to ${dataLimitMb >= 1024 ? (dataLimitMb / 1024) + ' GB' : dataLimitMb + ' MB'}`);
     }
     pushLimitsToBridge();
+    emitOmniBotEvent('limit_saved', { limitType: currentLimitsModalType });
     closeLimitsModal();
 }
 
@@ -446,6 +479,7 @@ function disableLimitFromModal() {
         showToast('📊 Data Allowance: Disabled');
     }
     pushLimitsToBridge();
+    emitOmniBotEvent('limit_saved', { limitType: currentLimitsModalType });
     closeLimitsModal();
 }
 
@@ -455,6 +489,7 @@ function closeLimitsModal() {
         container.classList.remove('open');
         container.style.display = 'none';
     }
+    if (window.OmniHostBot) window.OmniHostBot.checkAutoDodge();
 }
 
 function updateBatteryCardUI() {
@@ -536,6 +571,7 @@ function selectTab(tabId) {
     if (tabId === 'sites') {
         previewSite(activeSite);
     }
+    syncOmniBotContext();
 }
 
 function getWebDavUrl() {
@@ -592,6 +628,7 @@ function toggleDrawer(open) {
         drawer.classList.remove('open');
         overlay.classList.remove('open');
     }
+    if (window.OmniHostBot) window.OmniHostBot.checkAutoDodge();
 }
 
 // Modular Site Switcher
@@ -611,6 +648,7 @@ function selectSite(siteName) {
     }
 
     previewSite(siteName);
+    emitOmniBotEvent('site_switched', { site: siteName });
 }
 
 function highlightActiveSiteCard() {
@@ -756,6 +794,7 @@ window.onSpeedTestProgress = function(p) {
         const rating = document.getElementById('speed-rating-text');
         if (rating) rating.innerText = p.statusText;
     }
+    emitOmniBotEvent('speedtest_progress', { mbps: p.currentMbps || 0, phase: p.phase });
 };
 
 window.onSpeedTestResult = function(res) {
@@ -786,6 +825,7 @@ window.onSpeedTestResult = function(res) {
 
     const icon = document.getElementById('speed-rating-icon');
     if (icon) icon.innerText = res.isOffline ? '🏠' : (res.downloadMbps > 50 ? '⚡' : '🚀');
+    emitOmniBotEvent('speedtest_done', { downloadMbps: res.downloadMbps, uploadMbps: res.uploadMbps, pingMs: res.pingMs });
 };
 
 async function startSpeedTest() {
@@ -793,6 +833,7 @@ async function startSpeedTest() {
     if (btn) btn.disabled = true;
 
     resetSpeedTestUI();
+    emitOmniBotEvent('speedtest_start', { mode: currentSpeedTestMode });
     const ratingEl = document.getElementById('speed-rating-text');
     if (ratingEl) ratingEl.innerText = `Connecting to ${currentSpeedTestMode === 'wan' ? 'Cloudflare Edge' : 'Local Server'}...`;
 
@@ -1053,6 +1094,17 @@ function applyTelemetryData(data) {
     const chgEl = document.getElementById('telemetry-charging-val');
     if (chgEl) chgEl.innerText = isDeviceCharging ? 'Charging (AC/USB) ⚡' : 'Running on Battery 🔋';
 
+    if (window.OmniHostBot && typeof window.OmniHostBot.updateContext === 'function') {
+        window.OmniHostBot.updateContext({
+            qps: data.qps !== undefined ? data.qps : 0,
+            totalRequests: data.total_requests !== undefined ? data.total_requests : 0,
+            batteryPct: currentBatteryPct,
+            isCharging: isDeviceCharging,
+            tunnelActive: isTunnelActive,
+            tunnelUrl: tunnelPublicUrl,
+        });
+    }
+
     const feed = document.getElementById('http-log-feed');
     const emptyPl = document.getElementById('http-empty-placeholder');
 
@@ -1207,6 +1259,7 @@ function showQrModal(title, url, tip) {
         container.classList.add('open');
         container.style.display = 'flex';
     }
+    if (window.OmniHostBot) window.OmniHostBot.checkAutoDodge();
 }
 
 function closeQrModal() {
@@ -1215,6 +1268,7 @@ function closeQrModal() {
         container.classList.remove('open');
         container.style.display = 'none';
     }
+    if (window.OmniHostBot) window.OmniHostBot.checkAutoDodge();
 }
 
 function copyQrUrl() {
@@ -1664,6 +1718,7 @@ document.addEventListener('visibilitychange', () => {
     if (!document.hidden) {
         if (typeof window.resumeBlackHole === 'function') window.resumeBlackHole();
         if (typeof window.resumeLiveTheme === 'function') window.resumeLiveTheme();
+        if (window.OmniHostBot && typeof window.OmniHostBot.resume === 'function') window.OmniHostBot.resume();
     }
 });
 
@@ -1802,6 +1857,7 @@ function setTheme(themeClass) {
         else b.classList.remove('active');
     });
     initParticlesForTheme();
+    syncOmniBotContext();
     const name = themeClass.replace('theme-', '');
     showToast(`Live Theme: ${name.charAt(0).toUpperCase() + name.slice(1)}`);
 }
@@ -1865,6 +1921,7 @@ function openTunnelModal() {
         </button>
     `;
     document.getElementById('modal-container').classList.add('open');
+    if (window.OmniHostBot) window.OmniHostBot.checkAutoDodge();
 }
 
 function openDnsModal() {
@@ -1879,6 +1936,7 @@ function openDnsModal() {
         </ul>
     `;
     document.getElementById('modal-container').classList.add('open');
+    if (window.OmniHostBot) window.OmniHostBot.checkAutoDodge();
 }
 
 function showProInfo() {
@@ -1892,10 +1950,12 @@ function showProInfo() {
         </div>
     `;
     document.getElementById('modal-container').classList.add('open');
+    if (window.OmniHostBot) window.OmniHostBot.checkAutoDodge();
 }
 
 function closeModal() {
     document.getElementById('modal-container').classList.remove('open');
+    if (window.OmniHostBot) window.OmniHostBot.checkAutoDodge();
 }
 
 document.addEventListener('DOMContentLoaded', initApp);

@@ -119,6 +119,8 @@ html {
     background-color: #080B11 !important;
     background: #080B11 !important;
     height: 100%;
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
 }
 
 body {
@@ -129,6 +131,8 @@ body {
     height: 100vh;
     overflow: hidden;
     user-select: none;
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
 }
 
 /* App Shell */
@@ -2391,4 +2395,217 @@ body {
     font-weight: 900 !important;
     color: #FFFFFF !important;
     font-family: var(--font-mono) !important;
+}
+
+/* ==============================================================================
+   OMNIBOT AUTONOMOUS 3D MASCOT OVERLAY & DRAWER CONTROLS
+   ============================================================================== */
+#omnihost-bot-layer {
+    position: fixed;
+    inset: 0;
+    z-index: 95;
+    pointer-events: none;
+    overflow: hidden;
+    transition: opacity 0.22s ease;
+    opacity: 1;
+}
+
+#omnihost-bot-layer.bot-dodged {
+    opacity: 0 !important;
+    pointer-events: none !important;
+}
+
+#omnihost-bot-actor {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 112px;
+    height: 112px;
+    pointer-events: auto;
+    cursor: grab;
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+    will-change: transform;
+}
+
+#omnihost-bot-actor:active {
+    cursor: grabbing;
+}
+
+#omnihost-bot-bubble {
+    position: fixed;
+    top: 0;
+    left: 0;
+    z-index: 96;
+    pointer-events: none;
+    max-width: 232px;
+    padding: 7px 11px;
+    border-radius: 12px;
+    background: rgba(10, 16, 28, 0.96);
+    border: 1.5px solid var(--accent-cyan, #38bdf8);
+    color: #f8fafc;
+    font-size: 11.5px;
+    font-weight: 600;
+    line-height: 1.35;
+    box-shadow: 0 8px 22px rgba(0, 0, 0, 0.48), 0 0 12px var(--primary-glow, rgba(56, 189, 248, 0.28));
+    opacity: 0;
+    transition: opacity 0.18s ease;
+}
+
+body.theme-cyberpunk #omnihost-bot-bubble {
+    background: rgba(18, 8, 34, 0.96);
+    border-color: #00f5ff;
+}
+
+body.theme-gold #omnihost-bot-bubble {
+    background: rgba(24, 18, 8, 0.96);
+    border-color: #fbbf24;
+}
+
+#omnihost-bot-bubble.visible {
+    opacity: 1;
+}
+
+#omnihost-bot-header-btn {
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    border: 1.5px solid var(--accent-cyan, #38bdf8);
+    background: radial-gradient(circle at 35% 30%, #1d3252, #0b1322);
+    padding: 0;
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    flex-shrink: 0;
+    box-shadow: 0 0 10px var(--primary-glow, rgba(56, 189, 248, 0.35));
+}
+
+#canvas-omnihost-bot-header {
+    width: 32px;
+    height: 32px;
+    display: block;
+}
+
+#omnihost-bot-header-tip {
+    position: absolute;
+    right: 0;
+    top: 40px;
+    z-index: 120;
+    width: 215px;
+    padding: 8px 11px;
+    border-radius: 10px;
+    background: rgba(10, 16, 28, 0.97);
+    border: 1.5px solid var(--accent-cyan, #38bdf8);
+    color: #f8fafc;
+    font-size: 11px;
+    font-weight: 600;
+    line-height: 1.35;
+    box-shadow: 0 10px 26px rgba(0, 0, 0, 0.55);
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.16s ease;
+}
+
+#omnihost-bot-header-tip.visible {
+    opacity: 1;
+}
+
+.bot-drawer-card {
+    background: rgba(15, 23, 42, 0.72);
+    border: 1px solid var(--border-subtle);
+    border-radius: 12px;
+    padding: 10px;
+    margin-bottom: 14px;
+}
+
+.bot-card-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 9px;
+}
+
+.bot-card-meta {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.bot-card-title {
+    font-size: 11.5px;
+    font-weight: 700;
+    color: var(--text-main);
+}
+
+.bot-card-sub {
+    font-size: 9.5px;
+    color: var(--text-muted);
+    margin-top: 1px;
+}
+
+.bot-card-actions {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    flex-shrink: 0;
+}
+
+.bot-status-pill {
+    font-size: 9px;
+    font-weight: 800;
+    letter-spacing: 0.4px;
+    padding: 2px 6px;
+    border-radius: 6px;
+    font-family: var(--font-mono);
+    border: 1px solid var(--border-bright);
+    color: var(--text-muted);
+}
+
+.bot-status-pill.is-roaming {
+    background: rgba(16, 185, 129, 0.16);
+    border-color: rgba(16, 185, 129, 0.45);
+    color: #34d399;
+}
+
+.bot-status-pill.is-docked {
+    background: rgba(56, 189, 248, 0.16);
+    border-color: rgba(56, 189, 248, 0.45);
+    color: #7dd3fc;
+}
+
+.bot-sound-btn {
+    background: var(--bg-card);
+    border: 1px solid var(--border-subtle);
+    border-radius: 6px;
+    padding: 2px 6px;
+    font-size: 11px;
+    cursor: pointer;
+    line-height: 1.2;
+}
+
+.bot-mode-grid {
+    margin-bottom: 8px;
+}
+
+.bot-drawer-card .theme-btn {
+    font-size: 10.5px;
+    font-weight: 600;
+    padding: 7px 4px;
+    white-space: nowrap;
+}
+
+.bot-roam-area-wrap {
+    padding-top: 8px;
+    border-top: 1px solid rgba(255, 255, 255, 0.07);
+}
+
+.bot-roam-desc {
+    font-size: 9.5px;
+    line-height: 1.35;
+    color: var(--text-muted);
+    margin: 0;
 }

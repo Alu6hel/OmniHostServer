@@ -91,6 +91,32 @@
             <button class="theme-btn shape-btn" data-shape="capsule" onclick="setPowerShape('capsule')">💊 Capsule</button>
         </div>
 
+        <div class="drawer-section-title" style="margin-top: 14px;">OmniBot Companion</div>
+        <div class="bot-drawer-card">
+            <div class="bot-card-head">
+                <div class="bot-card-meta">
+                    <span class="bot-card-title">Autonomous Server Bot</span>
+                    <span class="bot-card-sub">Tap for status • Double-tap Overdrive</span>
+                </div>
+                <div class="bot-card-actions">
+                    <span id="bot-status-pill" class="bot-status-pill is-roaming">ROAMING</span>
+                    <button id="btn-bot-sound-toggle" type="button" class="bot-sound-btn" onclick="window.OmniHostBot && window.OmniHostBot.setSoundMuted(!window.OmniHostBot.getState().soundMuted)" title="Mute OmniBot chimes">🔊</button>
+                </div>
+            </div>
+            <div class="theme-selector-grid bot-mode-grid">
+                <button id="btn-bot-mode-roaming" type="button" class="theme-btn active" onclick="window.OmniHostBot && window.OmniHostBot.setMode('roaming')">🤖 Free Roam</button>
+                <button id="btn-bot-mode-docked" type="button" class="theme-btn" onclick="window.OmniHostBot && window.OmniHostBot.setMode('docked')">📌 Header</button>
+                <button id="btn-bot-mode-off" type="button" class="theme-btn" onclick="window.OmniHostBot && window.OmniHostBot.setMode('off')">Off</button>
+            </div>
+            <div id="bot-roam-area-wrap" class="bot-roam-area-wrap">
+                <div class="theme-selector-grid" style="grid-template-columns: 1fr 1fr; margin-bottom: 6px;">
+                    <button id="btn-bot-area-all" type="button" class="theme-btn active" onclick="window.OmniHostBot && window.OmniHostBot.setRoamArea('all')">Edges &amp; Page</button>
+                    <button id="btn-bot-area-edges" type="button" class="theme-btn" onclick="window.OmniHostBot && window.OmniHostBot.setRoamArea('edges')">Edges Only</button>
+                </div>
+                <p id="bot-roam-desc" class="bot-roam-desc">Walks app rims and hovers across tabs (dodges modals &amp; power dial).</p>
+            </div>
+        </div>
+
         <div class="drawer-footer">
             <div class="pro-badge">
                 <span>👑</span>
@@ -126,6 +152,12 @@
                 <button class="icon-action-btn" onclick="showQrModal('OmniHost Pro', getWebUrl(), 'Scan with any smartphone camera to connect to your personal cloud server.')" title="QR Code" aria-label="QR Code">
                     📱
                 </button>
+                <div id="omnihost-bot-header-wrap" style="display:none; position:relative; align-items:center;">
+                    <button id="omnihost-bot-header-btn" type="button" aria-label="OmniBot Header Companion" title="OmniBot — Tap for live server tip">
+                        <canvas id="canvas-omnihost-bot-header" width="32" height="32"></canvas>
+                    </button>
+                    <div id="omnihost-bot-header-tip" role="status"></div>
+                </div>
                 <div class="crown-icon" title="Commercial Pro Active" onclick="showProInfo()">
                     👑
                 </div>
@@ -133,7 +165,7 @@
         </header>
 
         <!-- Horizontal Live Nodes Tray (Image 4 / Instagram Story Style) -->
-        <div class="nodes-tray-container">
+        <div class="nodes-tray-container" data-bot-keepout="true">
             <div class="nodes-tray">
                 <!-- Singularity Hotspot Node -->
                 <div class="node-item" onclick="selectTab('hotspot')">
@@ -231,7 +263,7 @@
                 </div>
 
                 <!-- Power Toggle Button with Dynamic Shape & Live Relativistic Black Hole -->
-                <div class="power-toggle-container shape-round" onclick="toggleMasterPower()">
+                <div class="power-toggle-container shape-round" data-bot-keepout="true" onclick="toggleMasterPower()">
                     <!-- Live Black Hole Relativistic Accretion Canvas -->
                     <canvas id="blackhole-canvas" class="blackhole-canvas" width="260" height="260"></canvas>
 
@@ -494,7 +526,7 @@
                 </div>
 
                 <div class="card-title-bar" style="margin-top: 24px;">Live Preview</div>
-                <div class="site-preview-container">
+                <div class="site-preview-container" data-bot-keepout="true">
                     <div class="preview-header">
                         <span class="preview-dot red"></span>
                         <span class="preview-dot yellow"></span>
@@ -571,7 +603,7 @@
                 </div>
 
                 <div class="speedometer-container">
-                    <div class="gauge-ring" id="gauge-ring">
+                    <div class="gauge-ring" id="gauge-ring" data-bot-keepout="true">
                         <div class="gauge-fill" id="gauge-fill"></div>
                         <div class="gauge-center">
                             <span class="gauge-num" id="gauge-speed-val">0.0</span>
@@ -762,5 +794,6 @@
 
     <script src="qrcode.min.js"></script>
     <script src="app.js"></script>
+    <script src="mascot_omnibot.js"></script>
 </body>
 </html>
