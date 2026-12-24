@@ -54,8 +54,78 @@ function emitOmniBotEvent(type, extra) {
     }
 }
 
+const ALL_OMNI_THEMES = [
+    'theme-fluent-dark',
+    'theme-cyberpunk',
+    'theme-nord',
+    'theme-gold',
+    'theme-slate',
+    'theme-secret-christmas'
+];
+let holidayDateOverride = null;
+
+function isHolidaySeason(dateOverride) {
+    const ref = dateOverride instanceof Date
+        ? dateOverride
+        : (holidayDateOverride instanceof Date ? holidayDateOverride : new Date());
+    return ref.getMonth() === 11 && ref.getDate() >= 1 && ref.getDate() <= 31;
+}
+
+function refreshHolidayThemeVisibility() {
+    const activeHoliday = isHolidaySeason();
+    const xmasBtn = document.getElementById('btn-theme-christmas');
+    const xmasBadge = document.getElementById('badge-holiday-season');
+    if (xmasBtn) xmasBtn.style.display = activeHoliday ? '' : 'none';
+    if (xmasBadge) xmasBadge.style.display = activeHoliday ? 'inline-flex' : 'none';
+    if (!activeHoliday && document.body && document.body.classList.contains('theme-secret-christmas')) {
+        setTheme('theme-fluent-dark', false, false);
+    }
+    return activeHoliday;
+}
+
+function initTheme() {
+    const activeHoliday = refreshHolidayThemeVisibility();
+    let savedTheme = 'theme-fluent-dark';
+    try {
+        const raw = localStorage.getItem('omnihost_theme');
+        if (raw && ALL_OMNI_THEMES.includes(raw)) savedTheme = raw;
+    } catch (_) {}
+
+    if (activeHoliday) {
+        const autoKey = `omnihost_xmas_auto_${new Date().getFullYear()}`;
+        try {
+            if (!localStorage.getItem(autoKey)) {
+                savedTheme = 'theme-secret-christmas';
+                localStorage.setItem(autoKey, '1');
+            }
+        } catch (_) {
+            savedTheme = 'theme-secret-christmas';
+        }
+    } else if (savedTheme === 'theme-secret-christmas') {
+        savedTheme = 'theme-fluent-dark';
+    }
+
+    setTheme(savedTheme, false, false);
+}
+
+window.isHolidaySeason = isHolidaySeason;
+window.setHolidayDateOverride = function(dateStrOrNull) {
+    holidayDateOverride = dateStrOrNull ? new Date(dateStrOrNull) : null;
+    if (window.OmniHostBot && typeof window.OmniHostBot.setHolidayDateOverride === 'function') {
+        window.OmniHostBot.setHolidayDateOverride(dateStrOrNull);
+    }
+    const active = refreshHolidayThemeVisibility();
+    if (active) {
+        setTheme('theme-secret-christmas', false, false);
+    } else if (document.body.classList.contains('theme-secret-christmas')) {
+        setTheme('theme-fluent-dark', false, false);
+    }
+    return active;
+};
+
 function initApp() {
     setupDeviceState();
+    initTheme();
     initLiveThemeCanvas();
     initPowerShape();
     initBlackHole();
@@ -1407,7 +1477,18 @@ function triggerBlackHoleWave() {
 
 function getBlackHolePalette() {
     const body = document.body;
-    if (body.classList.contains('theme-cyberpunk')) {
+    if (body.classList.contains('theme-secret-christmas')) {
+        return {
+            photonGlow: '#F0C973',
+            photonCore: '#FAF6EC',
+            lensingColor: 'rgba(240, 201, 115, 0.36)',
+            lensingGlow: 'rgba(52, 211, 153, 0.28)',
+            colors: ['#F0C973', '#34D399', '#E2E8F0', '#EF4444', '#FFFFFF'],
+            jetColor: 'rgba(240, 201, 115, 0.68)',
+            jetGlow: 'rgba(52, 211, 153, 0.42)',
+            ambientGlow: 'rgba(16, 185, 129, 0.18)'
+        };
+    } else if (body.classList.contains('theme-cyberpunk')) {
         return {
             photonGlow: '#00F5FF',
             photonCore: '#FFFFFF',
@@ -1734,7 +1815,8 @@ function initParticlesForTheme() {
             vy: -Math.random() * 0.6 - 0.2, // Drifting upwards
             alpha: Math.random() * 0.7 + 0.3,
             pulse: Math.random() * Math.PI * 2,
-            pulseSpeed: Math.random() * 0.03 + 0.015
+            pulseSpeed: Math.random() * 0.03 + 0.015,
+            isGoldStar: (i % 5 === 0)
         });
     }
 }
@@ -1743,10 +1825,61 @@ function renderLiveTheme(ctx, w, h) {
     if (!ctx || w === 0 || h === 0) return;
     ctx.clearRect(0, 0, w, h);
 
+    const isChristmas = document.body.classList.contains('theme-secret-christmas');
     const isCyberpunk = document.body.classList.contains('theme-cyberpunk');
     const isGold = document.body.classList.contains('theme-gold');
 
-    if (isCyberpunk) {
+    if (isChristmas) {
+        // Dec 1–31 Winter Pine & Frosted Gold: Gentle Falling Snowflakes & 4-Point Champagne-Gold Stars
+        ctx.save();
+        const pineAura = ctx.createRadialGradient(w / 2, h * 0.28, 12, w / 2, h * 0.32, w * 0.72);
+        pineAura.addColorStop(0, 'rgba(52, 211, 153, 0.10)');
+        pineAura.addColorStop(0.55, 'rgba(240, 201, 115, 0.06)');
+        pineAura.addColorStop(1, 'rgba(6, 20, 15, 0)');
+        ctx.fillStyle = pineAura;
+        ctx.fillRect(0, 0, w, h);
+
+        liveParticles.forEach(p => {
+            p.y += Math.abs(p.vy) * 0.85 + 0.22;
+            p.pulse += p.pulseSpeed;
+            p.x += Math.sin(p.pulse) * 0.38;
+            if (p.y > h + 12) {
+                p.y = -10;
+                p.x = Math.random() * w;
+            }
+            if (p.x < -12) p.x = w + 12;
+            if (p.x > w + 12) p.x = -12;
+
+            const twinkle = 0.55 + 0.45 * Math.sin(p.pulse * 1.4);
+            if (p.isGoldStar) {
+                const r = Math.max(1.8, p.radius * 1.5);
+                ctx.save();
+                ctx.translate(p.x, p.y);
+                ctx.rotate(p.pulse * 0.35);
+                ctx.fillStyle = `rgba(240, 201, 115, ${(p.alpha * 0.78 * twinkle).toFixed(3)})`;
+                ctx.beginPath();
+                for (let k = 0; k < 4; k++) {
+                    const ang = (k * Math.PI) / 2;
+                    ctx.lineTo(Math.cos(ang) * r * 1.65, Math.sin(ang) * r * 1.65);
+                    ctx.lineTo(Math.cos(ang + Math.PI / 4) * r * 0.42, Math.sin(ang + Math.PI / 4) * r * 0.42);
+                }
+                ctx.closePath();
+                ctx.fill();
+                ctx.restore();
+            } else {
+                const rad = Math.max(1.0, p.radius * 1.55);
+                const sg = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, rad * 1.75);
+                sg.addColorStop(0, `rgba(248, 250, 252, ${(p.alpha * 0.70 * twinkle).toFixed(3)})`);
+                sg.addColorStop(0.55, `rgba(209, 250, 229, ${(p.alpha * 0.28 * twinkle).toFixed(3)})`);
+                sg.addColorStop(1, 'rgba(209, 250, 229, 0)');
+                ctx.fillStyle = sg;
+                ctx.beginPath();
+                ctx.arc(p.x, p.y, rad * 1.75, 0, Math.PI * 2);
+                ctx.fill();
+            }
+        });
+        ctx.restore();
+    } else if (isCyberpunk) {
         // Live Animated Cyberpunk: 3D perspective grid lines
         const horizonY = h * 0.62;
         ctx.save();
@@ -1850,16 +1983,28 @@ function renderLiveTheme(ctx, w, h) {
 }
 
 // Theme Switcher
-function setTheme(themeClass) {
-    document.body.className = themeClass;
-    document.querySelectorAll('.theme-btn').forEach(b => {
-        if (b.getAttribute('onclick').includes(themeClass)) b.classList.add('active');
-        else b.classList.remove('active');
+function setTheme(themeClass, showNotification = true, persist = true) {
+    let targetTheme = ALL_OMNI_THEMES.includes(themeClass) ? themeClass : 'theme-fluent-dark';
+    if (targetTheme === 'theme-secret-christmas' && !isHolidaySeason()) {
+        targetTheme = 'theme-fluent-dark';
+    }
+    document.body.className = targetTheme;
+    const surfaceBg = targetTheme === 'theme-secret-christmas' ? '#06140F' : '#080B11';
+    document.documentElement.style.backgroundColor = surfaceBg;
+    if (persist) {
+        try { localStorage.setItem('omnihost_theme', targetTheme); } catch (_) {}
+    }
+    document.querySelectorAll('.theme-btn[data-theme]').forEach(b => {
+        b.classList.toggle('active', b.getAttribute('data-theme') === targetTheme);
     });
     initParticlesForTheme();
     syncOmniBotContext();
-    const name = themeClass.replace('theme-', '');
-    showToast(`Live Theme: ${name.charAt(0).toUpperCase() + name.slice(1)}`);
+    if (showNotification) {
+        const label = targetTheme === 'theme-secret-christmas'
+            ? '🎄 Winter Pine & Gold'
+            : targetTheme.replace('theme-', '').replace('fluent-dark', 'obsidian');
+        showToast(`Live Theme: ${label.charAt(0).toUpperCase() + label.slice(1)}`);
+    }
 }
 
 // Power Gauge Shape Switcher (Round, Square, Hexagon, Capsule)

@@ -74,13 +74,17 @@
             </button>
         </div>
 
-        <div class="drawer-section-title">Personalization</div>
+        <div class="drawer-section-title" style="display:flex; align-items:center; justify-content:space-between; padding-right:4px;">
+            <span>Personalization</span>
+            <span id="badge-holiday-season" class="drawer-holiday-badge" style="display:none;">🎄 Holiday</span>
+        </div>
         <div class="theme-selector-grid">
-            <button class="theme-btn active" onclick="setTheme('theme-fluent-dark')">Obsidian</button>
-            <button class="theme-btn" onclick="setTheme('theme-cyberpunk')">Cyberpunk</button>
-            <button class="theme-btn" onclick="setTheme('theme-nord')">Nord</button>
-            <button class="theme-btn" onclick="setTheme('theme-gold')">Gold</button>
-            <button class="theme-btn" onclick="setTheme('theme-slate')">Slate</button>
+            <button class="theme-btn active" data-theme="theme-fluent-dark" onclick="setTheme('theme-fluent-dark')">Obsidian</button>
+            <button class="theme-btn" data-theme="theme-cyberpunk" onclick="setTheme('theme-cyberpunk')">Cyberpunk</button>
+            <button class="theme-btn" data-theme="theme-nord" onclick="setTheme('theme-nord')">Nord</button>
+            <button class="theme-btn" data-theme="theme-gold" onclick="setTheme('theme-gold')">Gold</button>
+            <button class="theme-btn" data-theme="theme-slate" onclick="setTheme('theme-slate')">Slate</button>
+            <button id="btn-theme-christmas" class="theme-btn" data-theme="theme-secret-christmas" style="display:none;" onclick="setTheme('theme-secret-christmas')">🎄 Winter</button>
         </div>
 
         <div class="drawer-section-title" style="margin-top: 14px;">Gauge Layout Shape</div>

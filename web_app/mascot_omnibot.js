@@ -94,8 +94,10 @@
     return 'bottom';
   }
 
+  var holidayDateOverride = null;
+
   function isHolidaySeason() {
-    var d = new Date();
+    var d = holidayDateOverride instanceof Date ? holidayDateOverride : new Date();
     return d.getMonth() === 11 && d.getDate() >= 1 && d.getDate() <= 31;
   }
 
@@ -146,7 +148,21 @@
       bubbleText: '#f8fafc',
     };
 
-    if (themeClass && themeClass.indexOf('theme-cyberpunk') !== -1) {
+    if (themeClass && themeClass.indexOf('theme-secret-christmas') !== -1) {
+      base.neonPrimary = '#F0C973';
+      base.neonCore = '#FFFDF5';
+      base.neonSecondary = '#34D399';
+      base.orbitFrontA = '#DC2626';
+      base.orbitFrontB = '#F0C973';
+      base.orbitBackA = '#34D399';
+      base.orbitBackB = '#E2E8F0';
+      base.holoCore = '#FDE68A';
+      base.holoWire = 'rgba(240, 201, 115, 0.72)';
+      base.holoGlow = 'rgba(52, 211, 153, 0.28)';
+      base.bubbleBg = 'rgba(8, 24, 18, 0.96)';
+      base.bubbleBorder = '#F0C973';
+      base.isWinterTheme = isHolidaySeason();
+    } else if (themeClass && themeClass.indexOf('theme-cyberpunk') !== -1) {
       base.neonPrimary = '#00f5ff';
       base.orbitFrontA = '#ff007f';
       base.orbitFrontB = '#ff66b2';
@@ -313,6 +329,31 @@
     ctx.translate(x, y);
     ctx.rotate(tilt);
     ctx.scale(scale, scale);
+
+    // Cozy miniature crimson-velvet Santa cap peeking jauntily behind the golden crown in Winter theme
+    if (p && p.isWinterTheme) {
+      ctx.save();
+      ctx.fillStyle = '#B91C1C';
+      ctx.strokeStyle = '#7F1D1D';
+      ctx.lineWidth = 0.65;
+      ctx.beginPath();
+      ctx.moveTo(-8.4, 1.0);
+      ctx.quadraticCurveTo(-2.5, -14.8, 12.6, -8.8);
+      ctx.quadraticCurveTo(6.2, -3.5, 8.2, 1.0);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Fluffy white pom-pom
+      ctx.fillStyle = '#F8FAFC';
+      ctx.strokeStyle = '#CBD5E1';
+      ctx.lineWidth = 0.5;
+      ctx.beginPath();
+      ctx.arc(13.2, -8.4, 2.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
 
     var cg = ctx.createLinearGradient(-10, -8, 10, 4);
     cg.addColorStop(0, p.goldDark);
@@ -2775,6 +2816,10 @@
     winkNow: function () { engine.winkNow(); },
     sleepNow: function () { engine.sleepNow(); },
     checkAutoDodge: function () { return engine.checkAutoDodge(); },
+    setHolidayDateOverride: function (dateStrOrNull) {
+      holidayDateOverride = dateStrOrNull ? new Date(dateStrOrNull) : null;
+      return isHolidaySeason();
+    },
     resume: function () { engine.resume(); },
   };
 

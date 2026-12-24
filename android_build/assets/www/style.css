@@ -108,6 +108,94 @@ body.theme-slate {
     --border-subtle: #3F3F46;
 }
 
+/* Secret Seasonal Theme (Dec 1 – Dec 31 ONLY): Winter Pine & Frosted Gold */
+body.theme-secret-christmas {
+    --bg-main: #06140F;
+    --bg-surface: rgba(10, 28, 21, 0.94);
+    --bg-card: rgba(15, 38, 29, 0.90);
+    --bg-card-hover: #173A2C;
+    --border-subtle: #1F4737;
+    --border-bright: #F0C973;
+    --primary: #F0C973;
+    --primary-glow: rgba(240, 201, 115, 0.40);
+    --accent-cyan: #6EE7B7;
+    --accent-gold: #F0C973;
+    --accent-green: #34D399;
+    --text-main: #FAF6EC;
+    --text-muted: #ADC7BA;
+    --text-dim: #76998A;
+}
+
+body.theme-secret-christmas .app-layout {
+    background: linear-gradient(180deg, #091E17 0%, #06140F 55%, #040D0A 100%);
+}
+
+body.theme-secret-christmas .top-bar {
+    background: rgba(8, 24, 18, 0.95);
+    border-bottom-color: rgba(240, 201, 115, 0.24);
+}
+
+body.theme-secret-christmas .bottom-nav {
+    background: rgba(5, 16, 12, 0.96) !important;
+    border-top: 1px solid rgba(240, 201, 115, 0.22) !important;
+}
+
+body.theme-secret-christmas .nav-tab.active {
+    color: #F0C973 !important;
+    background: rgba(240, 201, 115, 0.14) !important;
+    box-shadow: 0 0 12px rgba(240, 201, 115, 0.28) !important;
+}
+
+body.theme-secret-christmas .nav-tab.active .nav-icon {
+    filter: drop-shadow(0 0 6px rgba(240, 201, 115, 0.65));
+}
+
+body.theme-secret-christmas .drawer {
+    background: #071812;
+    border-right-color: rgba(240, 201, 115, 0.22);
+}
+
+body.theme-secret-christmas .theme-btn.active,
+body.theme-secret-christmas .drawer-item.active {
+    color: #081510 !important;
+    font-weight: 700;
+}
+
+body.theme-secret-christmas .site-card,
+body.theme-secret-christmas .speedometer-container,
+body.theme-secret-christmas .speed-card,
+body.theme-secret-christmas .telemetry-card {
+    background: #0C2119 !important;
+    border-color: rgba(240, 201, 115, 0.16) !important;
+}
+
+body.theme-secret-christmas .site-card.active {
+    border-color: #F0C973 !important;
+    box-shadow: 0 0 16px rgba(240, 201, 115, 0.24) !important;
+}
+
+body.theme-secret-christmas #omnihost-bot-bubble {
+    background: rgba(8, 24, 18, 0.96);
+    border-color: #F0C973;
+}
+
+body.theme-secret-christmas #omnihost-bot-header-btn {
+    border-color: #F0C973;
+    background: radial-gradient(circle at 35% 30%, #173A2C, #081510);
+}
+
+.drawer-holiday-badge {
+    font-size: 9.5px;
+    font-weight: 700;
+    padding: 2px 7px;
+    border-radius: 999px;
+    background: rgba(200, 50, 50, 0.18);
+    border: 1px solid rgba(240, 201, 115, 0.45);
+    color: #F0C973;
+    text-transform: none;
+    letter-spacing: 0.2px;
+}
+
 * {
     box-sizing: border-box;
     margin: 0;
